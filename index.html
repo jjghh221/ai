@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LAT Delta 链接解析</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #0f1117;
+            color: #e4e4e7;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .card {
+            background: #1a1d27;
+            border-radius: 24px;
+            padding: 40px 36px;
+            max-width: 520px;
+            width: 100%;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+            border: 1px solid #2c2f3a;
+        }
+        h1 {
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            letter-spacing: -0.3px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        h1 small {
+            font-size: 14px;
+            font-weight: 400;
+            color: #888c9e;
+            background: #252a36;
+            padding: 2px 12px;
+            border-radius: 40px;
+        }
+        .sub {
+            color: #8e92a8;
+            font-size: 14px;
+            margin-bottom: 28px;
+            border-left: 3px solid #3b82f6;
+            padding-left: 14px;
+        }
+        .form-group {
+            margin-bottom: 18px;
+        }
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: #b9bdcf;
+            margin-bottom: 6px;
+        }
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 14px;
+            border: 1px solid #2e3340;
+            background: #12151e;
+            color: #f0f0f5;
+            font-size: 15px;
+            transition: 0.2s;
+            outline: none;
+        }
+        input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+        }
+        input::placeholder {
+            color: #5a5f72;
+        }
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 40px;
+            background: #3b82f6;
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 6px;
+        }
+        .btn:hover { background: #2563eb; transform: scale(1.01); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .result {
+            margin-top: 24px;
+            background: #12151e;
+            border-radius: 16px;
+            padding: 18px 20px;
+            border: 1px solid #282d3a;
+            min-height: 70px;
+            word-break: break-all;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .result .label { color: #8e92a8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .result .value { color: #e4e4e7; font-weight: 500; }
+        .result .error { color: #f87171; }
+        .result .success { color: #34d399; }
+        .loader {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 2px solid #3b82f6;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .footer {
+            margin-top: 20px;
+            font-size: 12px;
+            color: #5a5f72;
+            text-align: center;
+        }
+        .footer a { color: #6b7a99; text-decoration: none; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>
+        ⚡ Delta 解析
+        <small>BYPASS</small>
+    </h1>
+    <div class="sub">输入 Delta 链接和 API Key，一键获取解析结果</div>
+
+    <form id="bypassForm">
+        <div class="form-group">
+            <label for="urlInput">🔗 Delta 链接</label>
+            <input type="url" id="urlInput" placeholder="https://delta.example.com/..." required>
+        </div>
+        <div class="form-group">
+            <label for="apiKeyInput">🔑 API Key</label>
+            <input type="text" id="apiKeyInput" placeholder="输入你的 API Key" required>
+        </div>
+        <button type="submit" class="btn" id="submitBtn">开始解析</button>
+    </form>
+
+    <div class="result" id="resultBox">
+        <div class="label">等待请求...</div>
+        <div class="value" style="margin-top:6px; color:#6b7a99;">输入链接和 Key 后点击解析</div>
+    </div>
+    <div class="footer">
+        API 文档 · <a href="https://bypass.lat/docs/delta" target="_blank">bypass.lat/delta</a>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const form = document.getElementById('bypassForm');
+        const urlInput = document.getElementById('urlInput');
+        const apiKeyInput = document.getElementById('apiKeyInput');
+        const submitBtn = document.getElementById('submitBtn');
+        const resultBox = document.getElementById('resultBox');
+
+        // 检测是否在本地 file:// 协议下运行
+        if (window.location.protocol === 'file:') {
+            resultBox.innerHTML = `
+                <div class="label">⚠️ 本地文件协议</div>
+                <div class="value error" style="margin-top:6px;">
+                    请将此页面部署到 Web 服务器上访问（如 Vercel、Netlify 等），<br>
+                    否则可能因 CORS 或混合内容策略导致请求失败。
+                </div>
+            `;
+        }
+
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const url = urlInput.value.trim();
+            const apiKey = apiKeyInput.value.trim();
+
+            if (!url || !apiKey) {
+                resultBox.innerHTML = `
+                    <div class="label">⚠️ 缺少参数</div>
+                    <div class="value error" style="margin-top:6px;">请完整填写 Delta 链接和 API Key</div>
+                `;
+                return;
+            }
+
+            // 简单 URL 校验
+            try {
+                new URL(url);
+            } catch (_) {
+                resultBox.innerHTML = `
+                    <div class="label">⚠️ 链接格式错误</div>
+                    <div class="value error" style="margin-top:6px;">请输入有效的 Delta 链接（包含 https://）</div>
+                `;
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<span class="loader"></span> 解析中...`;
+
+            resultBox.innerHTML = `
+                <div class="label">⏳ 请求中...</div>
+                <div class="value" style="margin-top:6px; color:#8e92a8;">正在向 API 发送请求</div>
+            `;
+
+            try {
+                // 使用 GET 方法，参数拼接到 URL 上
+                const apiUrl = `https://bypass.lat/bypass/premium/delta?url=${encodeURIComponent(url)}&api_key=${encodeURIComponent(apiKey)}`;
+
+                const response = await fetch(apiUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+
+                let data;
+                try {
+                    data = await response.json();
+                } catch (parseError) {
+                    throw new Error('API 返回了非 JSON 格式的数据，请检查链接或稍后重试');
+                }
+
+                // 检查 API 返回的错误
+                if (data.error) {
+                    resultBox.innerHTML = `
+                        <div class="label">❌ 解析失败</div>
+                        <div class="value error" style="margin-top:6px;">${escapeHtml(data.error)}</div>
+                        ${data['Made By'] ? `<div style="margin-top:10px; color:#6b7a99; font-size:13px;">Made By ${escapeHtml(data['Made By'])}</div>` : ''}
+                        ${data.Discord ? `<div style="margin-top:4px; color:#6b7a99; font-size:13px;">Discord: ${escapeHtml(data.Discord)}</div>` : ''}
+                    `;
+                } else if (data.status === 'success') {
+                    // 成功响应：展示所有字段
+                    let detailsHtml = '';
+                    for (const [key, value] of Object.entries(data)) {
+                        if (key === 'status') continue;
+                        detailsHtml += `<div style="display:flex; gap:12px; padding:4px 0; border-bottom:1px solid #1e222d;">
+                            <span style="color:#8e92a8; min-width:80px; font-size:13px;">${escapeHtml(key)}</span>
+                            <span class="value" style="font-size:14px;">${escapeHtml(String(value))}</span>
+                        </div>`;
+                    }
+                    resultBox.innerHTML = `
+                        <div class="label" style="color:#34d399;">✅ 解析成功</div>
+                        <div style="margin-top:10px;">${detailsHtml}</div>
+                    `;
+                } else {
+                    // 未知响应格式
+                    resultBox.innerHTML = `
+                        <div class="label">⚠️ 未知响应</div>
+                        <div class="value" style="margin-top:6px; color:#fbbf24;">API 返回了无法识别的格式，请稍后重试</div>
+                        <pre style="margin-top:10px; background:#0b0d12; padding:12px; border-radius:10px; overflow-x:auto; font-size:12px; color:#8e92a8;">${escapeHtml(JSON.stringify(data, null, 2))}</pre>
+                    `;
+                }
+
+            } catch (error) {
+                resultBox.innerHTML = `
+                    <div class="label">🚨 请求异常</div>
+                    <div class="value error" style="margin-top:6px;">${escapeHtml(error.message || '网络请求失败，请检查网络连接或稍后重试')}</div>
+                    <div style="margin-top:10px; color:#6b7a99; font-size:13px;">提示：请确保页面部署在 Web 服务器上，而非本地 file:// 协议打开</div>
+                `;
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '开始解析';
+            }
+        });
+
+        // 简单的防 XSS 转义
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 自动清除错误状态（用户开始输入时）
+        urlInput.addEventListener('input', function() {
+            if (resultBox.querySelector('.error')) {
+                resultBox.innerHTML = `
+                    <div class="label">等待请求...</div>
+                    <div class="value" style="margin-top:6px; color:#6b7a99;">输入链接和 Key 后点击解析</div>
+                `;
+            }
+        });
+        apiKeyInput.addEventListener('input', function() {
+            if (resultBox.querySelector('.error')) {
+                resultBox.innerHTML = `
+                    <div class="label">等待请求...</div>
+                    <div class="value" style="margin-top:6px; color:#6b7a99;">输入链接和 Key 后点击解析</div>
+                `;
+            }
+        });
+
+    })();
+</script>
+</body>
+  </html>
